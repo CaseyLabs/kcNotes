@@ -1,32 +1,55 @@
 # Dependency Update Guide
 
-This repository uses both Dependabot and self-hosted Renovate. They cover different
-parts of the repository and use cooldowns so maintainers have time to review new
-upstream releases before routine update pull requests appear.
+Self-hosted Renovate opens every dependency update pull request for this
+repository. Dependabot alerts stay on for detection only; Renovate reads them and
+opens vulnerability-fix PRs. Dependabot version updates are not used.
 
-## Dependabot
+## What Renovate Updates
 
-Dependabot is configured in `.github/dependabot.yml`.
+Renovate is configured in `.github/renovate.json` and runs through
+`make renovate` from `.github/workflows/renovate.yml`.
 
-It updates:
+- `custom.regex`: image and tool selectors in `config/project.cfg`, plus the npm
+  selector for the vendored HTMX browser asset
+- `gomod`: Go modules in `src/go.mod` (with `go mod tidy`)
+- `npm`: Tailwind build packages in `src/package.json`
+- `github-actions`: SHA-pinned actions in `.github/workflows/`
+- `dockerfile`: fallback base images in `Dockerfile` (the locked images come
+  from `config/project.cfg`)
 
-- GitHub Actions used by workflows
-- Dockerfile dependency references when present
-- Go module dependencies in `src/go.mod`
-- npm dependencies in `src/package-lock.json`
+Each manager gets one grouped PR.
 
-Routine update PRs wait for the configured cooldown period. This timing defense
-helps avoid immediately adopting a newly published action or image before yanks,
-malicious releases, or incident reports have time to surface.
+## When PRs Open
 
-## Renovate
+- The workflow runs daily, so vulnerability fixes and rebases happen promptly.
+- Routine updates are only created on Mondays (UTC), and only after a release
+  has been public for 7 days (`minimumReleaseAge`).
+  - This cooldown gives yanks, malicious releases, and incident reports time to
+    surface before adoption.
+  - `internalChecksFilter: strict` and `prCreation: not-pending` keep a PR from
+    opening until the cooldown check passes.
+- Vulnerability-fix PRs skip the schedule and cooldown.
 
-Self-hosted Renovate is configured in `.github/renovate.json` and runs through
-`make renovate`.
+## Auto-Merge Flow
 
-It updates reviewed image and tool selectors in `config/project.cfg`, plus the
-npm selector for the checked-in HTMX browser asset. After updating those
-selectors, Renovate is allowed to run:
+1. Renovate opens or updates a PR and enables GitHub native auto-merge
+   (`platformAutomerge`, squash merge).
+2. The `default-branch-protection` ruleset requires the `test-code` and
+   `scan-repo` checks, with the branch up to date with `main`.
+3. When both checks pass, GitHub merges the PR. No human approval is needed.
+4. When a check fails, the PR stays open for a maintainer to review and fix.
+
+Vulnerability-fix PRs follow the same flow.
+
+## Releases Stay Manual
+
+Merging a dependency PR never publishes a release. `build.yml` only runs when a
+maintainer pushes a `v*` tag. The `release-tag-protection` ruleset blocks
+updating or deleting existing `v*` tags.
+
+## Lock Refresh
+
+For `custom.regex` updates, Renovate is allowed to run:
 
 ```sh
 sh scripts/update.sh config/project.cfg
@@ -40,9 +63,17 @@ together makes dependency changes easier to review.
 
 ## GitHub App Token
 
-The Renovate workflow mints a GitHub App token instead of using a broad personal
-access token. The app token can be scoped to the repository and permissions that
-Renovate needs to open pull requests and report status.
+The Renovate workflow mints a short-lived GitHub App token instead of using a
+broad personal access token. The app needs these repository permissions:
+
+- `contents`, `pull-requests`, `checks`, `statuses`: write (open PRs, report
+  status, enable auto-merge)
+- `workflows`: write (update pinned actions in `.github/workflows/`)
+- `vulnerability-alerts`: read (open vulnerability-fix PRs)
+- `administration`, `metadata`: read
+
+If the app is missing a permission, add it in the app's settings and accept the
+updated permissions on its installation; otherwise the token step fails.
 
 To disable self-hosted Renovate, set this in `config/project.cfg`:
 
@@ -52,12 +83,12 @@ DEV_SCAN_ENABLE_RENOVATE=false
 
 ## Review Expectations
 
-For dependency update PRs:
+Auto-merge relies on the required checks. When a dependency PR stays open, or
+when reviewing merged updates:
 
 - confirm the version selector changed for the intended dependency
 - confirm `config/lockfile.cfg` changed when a locked image was updated
 - confirm vendored browser assets changed when their npm selector changed
 - keep full-SHA action pins and reviewed tag comments intact
-- run the relevant `make` target locally or rely on the matching required check
 - pay extra attention to updates for build, release, scan, and credentialed
   workflow tools

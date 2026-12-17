@@ -1,12 +1,36 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Renovate opens every dependency update PR for this repository; Dependabot alerts stay on for detection only and Renovate reads them.",
+    "Routine updates are created on Mondays (UTC) after a 7-day release-age cooldown; vulnerability-fix PRs skip the schedule and cooldown.",
+    "prCreation not-pending holds each routine PR until its stability check passes, because strict filtering cannot hold back digest-only refreshes.",
+    "Every Renovate PR auto-merges (squash) through GitHub native auto-merge once the default-branch ruleset's required checks (test-code, scan-repo) pass; a failing check leaves the PR open for review.",
+    "Merging never releases: build.yml publishes only when a maintainer pushes a v* tag."
+  ],
   "extends": [
     "config:recommended",
     ":disableDependencyDashboard"
   ],
-  "enabledManagers": [
-    "custom.regex"
+  "schedule": [
+    "* * * * 1"
   ],
+  "enabledManagers": [
+    "custom.regex",
+    "gomod",
+    "npm",
+    "github-actions",
+    "dockerfile"
+  ],
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "automerge": true,
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "vulnerabilityAlerts": {
+    "automerge": true
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -45,28 +69,82 @@
       "versioningTemplate": "npm"
     }
   ],
-  "postUpgradeTasks": {
-    "commands": [
-      "sh scripts/update.sh config/project.cfg",
-      "sh scripts/vendor-assets.sh config/project.cfg"
-    ],
-    "fileFilters": [
-      "README.md",
-      "config/project.cfg",
-      "config/lockfile.cfg",
-      "src/package.json",
-      "src/package-lock.json",
-      "src/web/static/js/vendor/htmx-*.min.js",
-      "src/web/templates/layouts/base.tmpl"
-    ],
-    "executionMode": "branch"
-  },
   "packageRules": [
     {
-      "matchManagers": ["custom.regex"],
+      "description": "Group config/project.cfg selectors and the vendored HTMX selector; update.sh and vendor-assets.sh refresh locks and generated files in the same PR",
+      "matchManagers": [
+        "custom.regex"
+      ],
       "groupName": "project tooling and images",
       "minimumReleaseAge": "7 days",
-      "internalChecksFilter": "strict"
+      "internalChecksFilter": "strict",
+      "prCreation": "not-pending",
+      "postUpgradeTasks": {
+        "commands": [
+          "sh scripts/update.sh config/project.cfg",
+          "sh scripts/vendor-assets.sh config/project.cfg"
+        ],
+        "fileFilters": [
+          "README.md",
+          "config/project.cfg",
+          "config/lockfile.cfg",
+          "src/package.json",
+          "src/package-lock.json",
+          "src/web/static/js/vendor/htmx-*.min.js",
+          "src/web/templates/layouts/base.tmpl"
+        ],
+        "executionMode": "branch"
+      }
+    },
+    {
+      "description": "HTMX is vendored by the custom.regex manager so vendor-assets.sh copies the new asset; skip the duplicate npm-manager update",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "htmx.org"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Group Go module updates in src/go.mod",
+      "matchManagers": [
+        "gomod"
+      ],
+      "groupName": "go modules",
+      "minimumReleaseAge": "7 days",
+      "internalChecksFilter": "strict",
+      "prCreation": "not-pending"
+    },
+    {
+      "description": "Group npm updates for the Tailwind build in src/package.json",
+      "matchManagers": [
+        "npm"
+      ],
+      "groupName": "npm packages",
+      "minimumReleaseAge": "7 days",
+      "internalChecksFilter": "strict",
+      "prCreation": "not-pending"
+    },
+    {
+      "description": "Group SHA-pinned GitHub Actions updates",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "github-actions",
+      "minimumReleaseAge": "7 days",
+      "internalChecksFilter": "strict",
+      "prCreation": "not-pending"
+    },
+    {
+      "description": "Group Dockerfile base-image fallbacks (the locked images come from config/project.cfg)",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "groupName": "dockerfile images",
+      "minimumReleaseAge": "7 days",
+      "internalChecksFilter": "strict",
+      "prCreation": "not-pending"
     }
   ]
 }
