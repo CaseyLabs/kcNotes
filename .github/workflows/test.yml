@@ -27,7 +27,7 @@ jobs:
   test-src:
     # Required check: validates the checked-in src/ workspace.
     name: test-code
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       # Checkout keeps credentials out of the local Git config after the step.
       - name: Check out repository
