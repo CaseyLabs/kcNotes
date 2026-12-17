@@ -6,7 +6,6 @@ workflows:
 ```text
 .
 └── .github/
-    ├── dependabot.yml
     ├── renovate
     │   └── setup-github-app.sh
     ├── renovate.json
@@ -24,14 +23,12 @@ workflows:
   - security scans
   - release publishing
   - scheduled/manual maintenance
-- `dependabot.yml`
-  - GitHub Actions updates
-  - Dockerfile dependency updates
-  - Go module dependency updates
-  - npm dependency updates
 - `renovate.json`
-  - self-hosted Renovate settings
-  - updates for tool and image values in `config/project.cfg`
+  - self-hosted Renovate settings; Renovate opens every dependency update PR
+  - tool and image values in `config/project.cfg`, Go modules, npm packages,
+    GitHub Actions, and Dockerfile base images
+  - PRs auto-merge once required checks pass; see
+    `docs/dependency-updates.md`
 - `renovate/setup-github-app.sh`
   - helper for creating the Renovate GitHub App
   - uses narrow app credentials instead of a broad personal token
@@ -67,7 +64,7 @@ container-first, pinned, scanned, and reviewable.
 - Workflow dependencies stay pinned:
   - external Actions use full commit SHAs.
   - `make scan` enforces those pins.
-  - Dependabot delays routine action updates before opening PRs.
+  - Renovate delays routine action updates for 7 days before opening PRs.
 - Release artifacts stay traceable:
   - release tags must point at default-branch history.
   - existing releases are not clobbered.
@@ -123,7 +120,8 @@ container-first, pinned, scanned, and reviewable.
   - publish assets once
   - do not edit or clobber published assets
 - Protect release tags:
-  - use tag rulesets for `refs/tags/v*`
+  - use tag rulesets for `refs/tags/v*` (kcNotes: `release-tag-protection`
+    blocks tag updates and deletion)
   - reject tags outside default-branch history
 - Keep release evidence:
   - checksums
@@ -145,8 +143,12 @@ Some controls live outside git.
 - Repository controls:
   - enable secret scanning
   - enable push protection
-  - enable Dependabot alerts
-  - enable Dependabot security updates
+  - enable Dependabot alerts (Renovate reads them to open vulnerability-fix
+    PRs)
+  - leave Dependabot security updates off, so Renovate is the only bot that
+    opens update PRs
+  - enable auto-merge and a default-branch ruleset that requires `test-code`
+    and `scan-repo`
 - Workflow controls:
   - require approval for sensitive workflow runs
   - restrict environments that expose secrets

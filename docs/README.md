@@ -8,5 +8,5 @@
 | [Security Model](security-model.md)             | Security posture, rationale, and control boundaries.                      |
 | [GitHub Configuration](github-ci.md)            | GitHub Actions, workflow policy, credentials, and repo configuration.     |
 | [Release & Packaging](release-and-packaging.md) | kcNotes release outputs, SBOMs, checksums, and attestations.              |
-| [Dependency Updates](dependency-updates.md)     | Dependabot, Renovate, cooldowns, and lock refresh strategies.             |
+| [Dependency Updates](dependency-updates.md)     | Renovate, auto-merge, cooldowns, and lock refresh strategies.             |
 | [AI Agent Support](ai-agent-support.md)         | Optional AI agent guidance included with this repository.                 |
