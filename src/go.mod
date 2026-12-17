@@ -8,7 +8,7 @@ require (
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/tursodatabase/go-libsql v0.0.0-20251219133454-43644db490ff
 	github.com/yuin/goldmark v1.8.2
-	golang.org/x/net v0.54.0
+	golang.org/x/net v0.55.0
 )
 
 require (
