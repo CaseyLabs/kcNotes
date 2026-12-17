@@ -116,15 +116,26 @@ fi
 
 if [ "${scan_workflow_checks}" = 'true' ]; then
 	printf '\n==> Run workflow lint\n'
+	# -config-file points at a config written here, so a checked-in
+	# .github/actionlint.yaml cannot ignore findings. It only lists
+	# GitHub-hosted runner labels newer than actionlint's built-in list; drop a
+	# label once the pinned actionlint image knows it.
+	actionlint_config=$(mktemp)
+	printf '%s\n' 'self-hosted-runner:' '  labels:' '    - ubuntu-26.04' '    - ubuntu-26.04-arm' >"${actionlint_config}"
+	actionlint_status=0
 	docker run --rm --user "${docker_uid}:${docker_gid}" \
 		--cap-drop=ALL \
 		--security-opt=no-new-privileges:true \
 		-v "$(pwd):/workspace" \
+		-v "${actionlint_config}:/etc/actionlint.yaml:ro" \
 		-w /workspace \
 		"${DEV_SCAN_ACTIONLINT_IMAGE_LOCK}" \
+		-config-file /etc/actionlint.yaml \
 		-shellcheck= \
 		-pyflakes= \
-		.github/workflows/*.yml
+		.github/workflows/*.yml || actionlint_status=$?
+	rm -f "${actionlint_config}"
+	[ "${actionlint_status}" -eq 0 ] || exit "${actionlint_status}"
 
 	check_workflow_action_pins
 	check_workflow_trigger_policy
